@@ -1,0 +1,23 @@
+model:
+  name: BaseLM
+  params: 350M
+  layers: 12
+  heads: 8
+  dim: 512
+  vocab: 32000
+
+training:
+  batch: 64
+  steps: 50000
+  lr: 2e-4
+
+engine:
+  alpha: 0.15
+  tolerance: 0.35
+  threshold: 0.6
+
+cli:
+  show_metadata: true
+  show_drift: true
+  show_features: false
+  color_theme: dark
