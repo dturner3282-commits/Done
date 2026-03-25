@@ -1,0 +1,9 @@
+{
+  "intent_type": "command",
+  "directive_strength": 0.6,
+  "frustration_level": 0.2,
+  "topic_class": "tech",
+  "coherence": 0.8,
+  "pattern_shift": false,
+  "message_length": 40
+}

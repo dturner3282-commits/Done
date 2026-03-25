@@ -1,0 +1,1 @@
+Offline AI alignment engine - tracks intent and behavioral patterns
