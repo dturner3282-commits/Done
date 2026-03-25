@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+*.pt
+*.egg
+.eggs/
+model.pt
+loom_session.json
+shredder_vuln_log.jsonl
