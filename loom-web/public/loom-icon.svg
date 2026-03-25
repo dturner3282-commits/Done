@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="64" fill="#030712"/>
+  <g transform="translate(256,256)">
+    <circle r="180" fill="none" stroke="#10b981" stroke-width="12"/>
+    <circle r="120" fill="none" stroke="#10b981" stroke-width="8" opacity="0.6"/>
+    <circle r="60" fill="none" stroke="#10b981" stroke-width="4" opacity="0.3"/>
+    <line x1="0" y1="-180" x2="0" y2="180" stroke="#10b981" stroke-width="2" opacity="0.2"/>
+    <line x1="-180" y1="0" x2="180" y2="0" stroke="#10b981" stroke-width="2" opacity="0.2"/>
+    <circle r="8" fill="#10b981"/>
+    <text y="8" text-anchor="middle" font-family="monospace" font-size="80" font-weight="bold" fill="#10b981" opacity="0.9">L</text>
+  </g>
+</svg>

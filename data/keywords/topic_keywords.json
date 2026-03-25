@@ -1,0 +1,6 @@
+{
+  "tech": ["model", "engine", "loom", "controller", "baseline", "vector"],
+  "personal": ["i", "me", "my", "you"],
+  "meta": ["explain", "describe", "why", "how"],
+  "nonsense": []
+}
