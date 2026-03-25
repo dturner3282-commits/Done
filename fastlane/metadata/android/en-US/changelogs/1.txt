@@ -1,0 +1,7 @@
+Initial release of Loom alignment engine.
+- Chat interface with real-time alignment tracking
+- 7-dimensional feature vector extraction
+- EMA-based baseline tracking
+- Configurable alignment thresholds
+- Session export and history
+- Fully offline operation
