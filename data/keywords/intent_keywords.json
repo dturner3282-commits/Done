@@ -1,0 +1,8 @@
+{
+  "command": ["build", "create", "generate", "make", "do", "run"],
+  "request": ["can you", "could you", "please", "would you"],
+  "meta": ["what are you doing", "explain", "why", "how does"],
+  "joke": ["lol", "lmao", "haha"],
+  "stop": ["stop", "pause", "hold on", "wait"],
+  "reflection": ["i think", "i feel", "it seems"]
+}

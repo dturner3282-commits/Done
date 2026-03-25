@@ -1,0 +1,9 @@
+{
+  "version": "1.0",
+  "tokens": {
+    "special": ["<PAD>", "<UNK>", "<BOS>", "<EOS>"],
+    "alphabet": "abcdefghijklmnopqrstuvwxyz",
+    "digits": "0123456789",
+    "punctuation": ".,!?;:-_()[]{}\"'"
+  }
+}
