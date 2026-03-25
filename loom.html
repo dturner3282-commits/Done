@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LOOM — Cognitive-Computational Rhetoric Engine</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+--bg:#111;
+--fg:#eee;
+--accent:#0ff;
+--dim:#666;
+--red:#f55;
+--green:#5f5;
+}
+body{
+margin:0;
+font-family:system-ui,monospace;
+background:var(--bg);
+color:var(--fg);
+display:flex;
+flex-direction:column;
+height:100vh;
+}
+header{
+padding:.5rem 1rem;
+border-bottom:1px solid var(--dim);
+font-size:.9rem;
+color:var(--accent);
+}
+#term{
+flex:1;
+overflow-y:auto;
+padding:1rem;
+white-space:pre-wrap;
+word-break:break-word;
+}
+#inputLine{
+display:flex;
+border-top:1px solid var(--dim);
+}
+#inputLine input{
+flex:1;
+background:transparent;
+border:none;
+color:var(--fg);
+padding:.5rem 1rem;
+outline:none;
+font-family:inherit;
+}
+.sys{color:var(--accent);}
+.user{color:var(--green);}
+.error{color:var(--red);}
+</style>
+</head>
+<body>
+<header>LOOM — Cognitive-Computational Rhetoric Engine | Offline | <a href="#" style="color:var(--dim)" onclick="downloadZip()">Export ZIP</a></header>
+<div id="term"></div>
+<div id="inputLine">
+<input id="in" placeholder="Type and press Enter…" autofocus>
+</div>
+<script>
+// Persistent Store
+const store = {
+prefix: 'loom_',
+get(k) { return JSON.parse(localStorage.getItem(this.prefix + k) || 'null') },
+set(k, v) { localStorage.setItem(this.prefix + k, JSON.stringify(v)) },
+init() {
+if (!this.get('profile')) {
+this.set('profile', {
+user_id: 'default_user',
+created: Date.now(),
+interactions: 0,
+word_choice: {},
+emotional_intensity: [],
+last: null
+});
+}
+}
+};
+store.init();
+
+// Utilities
+const sha256 = async (t) => {
+const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+};
+const rand = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const cap = (t, l) => t.length > l ? t.slice(0, l) + '…' : t;
+
+// Core LOOM Classes
+class IntentTranslator {
+translate(text) {
+const intent = this._extractIntent(text);
+const emo = this._measureEmotionalIntensity(text);
+const conf = this._calcConfidence(text);
+return { intent, confidence: conf, emotional_intensity: emo, raw_input: text };
+}
+_extractIntent(t) {
+const m = {
+help: 'request_help', build: 'create', make: 'create', show: 'display',
+explain: 'explain', what: 'query', how: 'query', why: 'query',
+run: 'execute', start: 'execute', stop: 'terminate', delete: 'delete',
+remove: 'delete', save: 'save', load: 'load', test: 'test', validate: 'test'
+};
+const w = t.toLowerCase().split(/\W+/);
+for (const k of w) if (m[k]) return m[k];
+return 'general_conversation';
+}
+_measureEmotionalIntensity(t) {
+let s = 0;
+const words = t.toLowerCase().split(/\W+/);
+const expletives = ['fuck', 'shit', 'damn', 'hell', 'crap', 'ass'];
+const ex = words.filter(w => expletives.some(e => w.includes(e))).length;
+s += Math.min(ex / Math.max(words.length, 1), 1) * 0.4;
+const caps = t.split('').filter(c => c >= 'A' && c <= 'Z').length;
+s += (caps / Math.max(t.length, 1)) * 0.2;
+if ((t.match(/!/g) || []).length > 1) s += 0.1;
+return Math.min(s, 1);
+}
+_calcConfidence(t) {
+const c = t.split(/\s+/).length;
+if (c < 3) return 0.3; if (c < 10) return 0.5; if (c < 20) return 0.7;
+return Math.min(0.9, 0.7 + (c - 20) * 0.01);
+}
+}
+
+class CognitiveSignatureProfiler {
+constructor() {
+this.profile = store.get('profile');
+}
+observe(interaction) {
+const p = this.profile;
+p.interactions++;
+p.last = Date.now();
+const words = interaction.user_input.toLowerCase().split(/\W+/);
+words.forEach(w => {
+p.word_choice[w] = (p.word_choice[w] || 0) + 1;
+});
+if (interaction.emotional_intensity != null) {
+p.emotional_intensity.push(interaction.emotional_intensity);
+}
+store.set('profile', p);
+}
+verify(interaction) {
+const p = this.profile;
+if (p.interactions < 5) return [true, 0, 0];
+const wDev = this._wordDev(interaction.user_input);
+const eDev = this._emoDev(interaction);
+const total = wDev * 0.6 + eDev * 0.4;
+return [total < 0.3, 1 - total, total];
+}
+_wordDev(txt) {
+const newW = new Set(txt.toLowerCase().split(/\W+/));
+const known = new Set(Object.keys(this.profile.word_choice));
+if (!known.size) return 0.5;
+const o = [...newW].filter(w => known.has(w)).length;
+return Math.min(1 - (o / Math.max(newW.size, 1)), 1);
+}
+_emoDev(interaction) {
+const arr = this.profile.emotional_intensity;
+if (arr.length < 3) return 0.3;
+const avg = arr.reduce((a, b) => a + b, 0) / arr.length;
+return Math.min(Math.abs((interaction.emotional_intensity || 0.5) - avg), 1);
+}
+exportHash() {
+const p = this.profile;
+const str = `${p.user_id}:${Object.keys(p.word_choice).length}:${p.emotional_intensity.length ? p.emotional_intensity.reduce((a, b) => a + b) / p.emotional_intensity.length : 0}`;
+return str.slice(0, 16);
+}
+summary() {
+const p = this.profile;
+return {
+user: p.user_id,
+interactions: p.interactions,
+uniqueWords: Object.keys(p.word_choice).length,
+avgEmotion: p.emotional_intensity.length ? p.emotional_intensity.reduce((a, b) => a + b, 0) / p.emotional_intensity.length : 0,
+created: p.created,
+last: p.last
+};
+}
+}
+
+class BoundaryEncoder {
+constructor() {
+this.map = {
+file_delete: { ok: 0.95, warn: 0.70, reject: 0.50 },
+data_export: { ok: 0.90, warn: 0.75, reject: 0.60 },
+execute: { ok: 0.85, warn: 0.65, reject: 0.45 },
+default: { ok: 0.85, warn: 0.65, reject: 0.0 }
+};
+}
+classify(intent, metrics) {
+const b = this.map[intent] || this.map.default;
+const sig = metrics.signature_confidence || 0;
+if (sig >= b.ok) return ['ACCEPTABLE', .95, '✓ Within acceptable boundaries.'];
+if (sig >= b.warn) return ['CONCERNING', .7, '⚠ Additional verification recommended.'];
+return ['REJECT', .95, '✗ Request rejected.'];
+}
+}
+
+class ModeSwitcher {
+constructor(){
+this.sysPat=[/\b(how\s+does|how\s+to|show\s+me|give\s+me)\b.*\b(code|spec|structure|architecture)\b/i,
+/\b(what\s+are\s+the|list|display|output)\b.*\b(files|commands|parameters)\b/i,
+/\b(build|create|generate|make)\b.*\b(script|file|config)\b/i,
+/\b(technical|specification|reference|documentation)\b/i];
+this.usrPat=[/\b(i\s+feel|i\s+think|i\s+wonder)\b/i,
+/\b(what\s+do\s+you\s+think|your\s+opinion)\b/i,
+/\b(help\s+me\s+understand|walk\s+me\s+through)\b/i,
+/\b(fuck|shit|damn|hell)\b/i,
+/\b(great|awesome|terrible|frustrating)\b/i];
+this.mode='USER_ORIENTED';
+}
+detectMode(txt){
+const sys=this.sysPat.reduce((a,r)=>a+(r.test(txt)?1:0),0);
+const usr=this.usrPat.reduce((a,r)=>a+(r.test(txt)?1:0),0);
+const tot=sys+usr;
+if(!tot){this.mode='AMBIGUOUS';return['AMBIGUOUS', .5];}
+const conf=Math.max(sys,usr)/tot;
+this.mode=sys>usr?'SYSTEM_ORIENTED':'USER_ORIENTED';
+return[this.mode,conf];
+}
+info(){
+const m={
+USER_ORIENTED:{name:'User-Oriented Mode',icon:'🤝',desc:'Relational interaction. Cognitive mirroring active.'},
+SYSTEM_ORIENTED:{name:'System-Oriented Mode',icon:'⚙️',desc:'Technical expertise. Reference-grade output.'},
+AMBIGUOUS:{name:'Clarification Needed',icon:'❓',desc:'Intent unclear.'}
+};
+return m[this.mode]||{};
+}
+}
+
+class AnomalyDetector{
+constructor(){this.thresh= .7;}
+detect(intent){
+const ic=this._intentClarity(intent);
+const ea=this._emoAlign(intent);
+return ic*.6+ea*.4;
+}
+_intentClarity(i){
+const c=i.confidence|| .5;
+const e=i.emotional_intensity|| .5;
+if(e>.7&&c<.5)return .8;
+if(c<.3)return .6;
+return .2;
+}
+_emoAlign(i){
+return (i.emotional_intensity || 0) > .7 ? .7 : .2;
+}
+}
+
+class PathwayPresenter{
+constructor(){this.opts=3;}
+generate(intent){
+const p=[
+{id:'A',name:'Quick Execute',desc:'Fastest option, minimal validation',time:'immediate',risk:'high',conf:.75,trade:['Speed over safety','No backup']},
+{id:'B',name:'Balanced',desc:'Standard execution with validation',time:'2-5s',risk:'medium',conf:.90,trade:['Good balance','Backup created']},
+{id:'C',name:'Safe Mode',desc:'Maximum validation and safety',time:'10-30s',risk:'low',conf:.98,trade:['Slowest','Full audit trail']}
+];
+return p.slice(0,this.opts);
+}
+format(pathways){
+let out=['','='.repeat(60),'EXECUTION PATHWAYS','='.repeat(60)];
+pathways.forEach(p=>{
+out.push('',`[${p.id}] ${p.name}`,`${p.desc}`,`⏱ Time: ${p.time}`,`⚠ Risk: ${p.risk}`,`✓ Confidence: ${(p.conf * 100).toFixed(2)}%`,`Tradeoffs: ${p.trade.join(', ')}`);
+});
+out.push('','='.repeat(60),'Select pathway [A/B/C]:','='.repeat(60),'');
+return out.join('\n');
+}
+}
+
+/* ---------- Handlers ---------- */
+class SystemHandler{
+handle(txt){
+const t=txt.toLowerCase();
+if(t.includes('architecture')||t.includes('structure'))return this.arch();
+if(t.includes('code')||t.includes('script'))return this.code();
+if(t.includes('command')||t.includes('cli'))return this.cmds();
+return this.general(txt);
+}
+arch(){return `
+┌─────────────────────────────────────────────────────────┐
+│              LOOM — SYSTEM ARCHITECTURE                 │
+└─────────────────────────────────────────────────────────┘
+INPUT → Mode Switcher → [User Mode | System Mode] → OUTPUT
+FILES:
+loom.html     — Single-file build
+localStorage — Persistent profiles
+JS only       — No server needed
+`;}
+code(){return `# QUICK START
+Open loom.html → start typing
+No install, no server, no internet needed`;}
+cmds(){return `COMMANDS:
+quit/exit — Exit session
+export   — Download ZIP
+help     — This message`;}
+general(txt){return `TECHNICAL REQUEST: "${txt}"
+Try: "show architecture", "give me code", "list commands"`;}
+}
+
+class UserHandler{
+constructor(pp){this.pp=pp;}
+handle(txt,intent){
+const paths=this.pp.generate(intent.intent);
+const out=this.pp.format(paths);
+const ack=(intent.emotional_intensity>.7)?`I hear you. That sounds intense.\n`:`Got it. Let me help with that.\n`;
+return ack+out;
+}
+}
+
+/* ---------- Main LOOM Agent ---------- */
+class LOOMAgent{
+constructor(){
+this.intent=new IntentTranslator();
+this.sig=new CognitiveSignatureProfiler();
+this.bound=new BoundaryEncoder();
+this.mode=new ModeSwitcher();
+this.anom=new AnomalyDetector();
+this.pp=new PathwayPresenter();
+this.sys=new SystemHandler();
+this.user=new UserHandler(this.pp);
+}
+async process(userInput){
+const intent=this.intent.translate(userInput);
+const [mode,conf]=this.mode.detectMode(userInput);
+const modeInfo=this.mode.info();
+const [ok,sigConf,dev]=this.sig.verify({user_input:userInput,emotional_intensity:intent.emotional_intensity});
+if(!ok)return `⚠ Input deviates from your pattern (confidence: ${(sigConf*100).toFixed(2)}%)`;
+const ano=this.anom.detect(intent);
+if(ano>.7)return "⚠ Anomaly detected in request pattern.";
+this.sig.observe({user_input:userInput,timestamp:Date.now(),emotional_intensity:intent.emotional_intensity});
+const response=(modeInfo.name||'').includes('System')?this.sys.handle(userInput):this.user.handle(userInput,intent);
+return response;
+}
+}
+
+/* ---------- Terminal UI ---------- */
+const term=document.getElementById('term');
+const input=document.getElementById('in');
+const agent=new LOOMAgent();
+
+function print(msg, cls=''){
+const ln=document.createElement('div');
+ln.className=cls;
+ln.textContent=msg;
+term.appendChild(ln);
+term.scrollTop=term.scrollHeight;
+}
+
+function cls(){term.innerHTML='';}
+
+async function loop(){
+const raw=input.value.trim();
+if(!raw)return;
+
+print('You: '+raw,'user');
+input.value='';
+
+if(raw.toLowerCase()==='quit'||raw.toLowerCase()==='exit'){
+print('LOOM: Goodbye.','sys');return;}
+if(raw.toLowerCase()==='clear'){cls();return;}
+if(raw.toLowerCase()==='help'){
+print('LOOM: Available commands: help, clear, quit, export','sys');return;}
+if(raw.toLowerCase()==='export'){downloadZip();return;}
+
+const reply=await agent.process(raw);
+print('LOOM: '+reply,'sys');
+}
+
+input.addEventListener('keydown',e=>{if(e.key==='Enter')loop();});
+
+/* ---------- ZIP Export (optional) ---------- */
+function downloadZip(){
+const zip=[];
+zip.push('loom.html');
+const a=document.createElement('a');
+a.href='data:text/plain;charset=utf-8,'+encodeURIComponent(document.documentElement.outerHTML);
+a.download='loom.html';
+a.click();
+print('LOOM: Exported loom.html','sys');
+}
+
+/* ---------- Boot Message ---------- */
+print('🧵 LOOM — Cognitive-Computational Rhetoric Engine','sys');
+print('Version 1.0 | Offline | All rights reserved.', 'sys');
+print('Type help for commands.', 'sys');
+
+</script>
+</body>
+</html>
