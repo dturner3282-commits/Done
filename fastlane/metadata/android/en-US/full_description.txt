@@ -1,0 +1,27 @@
+Loom is a fully offline alignment engine built on the CCR (Cognitive Control Routing) architecture. It acts as a chaperone/mediator that observes your behavioral patterns, tracks baselines, and signals drift — without taking control.
+
+How it works:
+- You talk to Loom like a normal AI chat
+- Loom extracts a 7-dimensional feature vector from each message (intent, frustration, coherence, topic, directive strength, pattern shifts, message length)
+- It maintains rolling baselines via exponential moving average
+- It evaluates alignment per feature and overall
+- It shapes responses based on alignment state
+
+What Loom does NOT do:
+- It does not override your decisions
+- It does not require internet
+- It does not send data anywhere
+- It does not take control
+
+Loom is the alignment nucleus inside CCR — a rhetoric layer that maps human cognitive patterns to computer-actionable signals.
+
+Features:
+- Chat interface with real-time alignment scoring
+- Baseline state inspection
+- Message history with alignment data
+- Session export to JSON
+- Configurable thresholds (alpha, tolerance, alignment threshold)
+- PyTorch transformer backbone (optional, 70.6M params)
+- 100% offline operation
+
+Built for privacy, portability, and cognitive alignment.
