@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "gapdet"
+version = "0.1.0"
+description = "Offline AI compiler/patcher/translator/gap-detector. No APIs, no cloud, no internet."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+dependencies = [
+    "torch>=2.0.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+onnx = ["onnx", "onnxruntime"]
+
+[project.scripts]
+gapdet = "esp32_gap_model.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["esp32_gap_model*"]

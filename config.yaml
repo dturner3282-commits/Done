@@ -1,0 +1,11 @@
+model:
+  name: BaseLM
+  params: 350M
+  layers: 24
+  heads: 16
+  dim: 1024
+  vocab: 32000
+training:
+  batch: 64
+  steps: 50000
+  lr: 2.0e-4
